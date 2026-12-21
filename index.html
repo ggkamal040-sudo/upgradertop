@@ -1062,7 +1062,7 @@
     <div class="pd-mult" id="pdMult"></div>
     <div class="pd-row">
       <button class="pd-open" id="pdOpen" data-act="packOpen"></button>
-      <button class="pd-ico" id="pdFast" data-act="pdFast" title="Быстрое открытие"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></button>
+      <button class="pd-ico" id="pdFast" data-act="pdFast" title="Пропустить анимацию"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></button>
       <button class="pd-ico" id="pdSound" data-act="pdSound" title="Звук"></button>
     </div>
     <div class="pd-reel" id="pdReel" hidden>
@@ -2595,11 +2595,11 @@ BASE_CATALOG.forEach(base => {
     return byId(pool[pool.length - 1].id);
   }
   function contentHTML(idx) {
-    const pool = packPool(idx);
+    const pool = packPool(idx).slice().sort((a, b) => byId(b.id).price - byId(a.id).price);
     return pool.map(p => {
       const s = byId(p.id);
       return '<div class="pd-card" style="border-color:' + rarityOf(s.price) + '"><img loading="lazy" src="' + s.img + '" alt="" onerror="this.style.display=\'none\'">' +
-        (p.chance !== null ? '<div class="pd-chance">' + (Math.round(p.chance * 100) / 100) + '%</div>' : '') +
+        (p.chance !== null ? '<div class="pd-chance">' + p.chance.toFixed(3).replace('.', ',') + '%</div>' : '') +
         '<div class="wpn">' + s.weapon + '</div><div class="nm">' + s.skinName + '</div>' +
         '<div class="pr">' + fmt(s.price) + ' <i class="cur"></i></div></div>';
     }).join('');
@@ -2686,7 +2686,7 @@ BASE_CATALOG.forEach(base => {
       try {
         for (const s of picks) {
           SND.packOpen();
-          await runReel(s, pool);
+          if (!state.fast) await runReel(s, pool);
           SND.packReveal();
           state.inventory.push({ uid: genUid(), id: s.id, price: s.price, fromPack: true });
           addHist({ type: 'pack', name: s.skinName, price: s.price, id: s.id });
