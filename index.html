@@ -869,6 +869,26 @@
   .tb-av { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; font-family: var(--display); font-size: 15px; color: var(--gold); background: #1b1b22; }
   .tb-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .tb-btn.round { padding: 0; }
+
+  /* ===== Открытие пака: лента как в CS2 ===== */
+  .pd-reel { position: relative; margin: 12px 12px 0; }
+  .rl-window { overflow: hidden; height: 150px; border-radius: 14px; background: #101015; border: 1px solid #22222a; }
+  .rl-track { display: flex; gap: 6px; padding: 10px 0; will-change: transform; }
+  .rl-card { flex: 0 0 92px; width: 92px; height: 128px; box-sizing: border-box; border-radius: 10px; border: 2px solid #3b82f6; background: linear-gradient(160deg, #22222a, #121216); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 6px; }
+  .rl-card img { width: 100%; height: 68px; object-fit: contain; }
+  .rl-name { font-family: var(--display); font-size: 9px; text-align: center; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; }
+  .rl-marker { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; transform: translateX(-50%); background: var(--gold); box-shadow: 0 0 10px var(--gold); z-index: 2; pointer-events: none; }
+  .pd-won { margin: 12px 12px 0; padding: 14px; border-radius: 14px; background: #15151a; border: 1px solid rgba(245,197,24,0.3); animation: up 0.35s ease-out; }
+  .pw-head { font-family: var(--display); font-size: 14px; color: var(--gold); text-align: center; margin-bottom: 10px; }
+  .pw-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 10px; }
+  .pw-card { border: 2px solid; border-radius: 12px; background: linear-gradient(160deg, #22222a, #121216); padding: 8px; text-align: center; }
+  .pw-card img { width: 100%; height: 90px; object-fit: contain; }
+  .pw-wpn { font-size: 10px; color: var(--muted); margin-top: 4px; }
+  .pw-name { font-family: var(--display); font-size: 12px; margin-top: 2px; }
+  .pw-price { font-family: var(--display); font-size: 12px; color: var(--gold); margin-top: 4px; display: flex; align-items: center; justify-content: center; gap: 4px; }
+  .pw-price .cur { width: 1em !important; height: 1em !important; }
+  .pd-chance { font-size: 9px; color: #ffe27a; font-family: var(--display); margin-bottom: 2px; }
+  .hist-row.pack { border-left-color: #f5c518; }
 </style>
 </head>
 <body>
@@ -1037,7 +1057,7 @@
       <div class="pd-brand"><svg viewBox="0 0 42 46" width="20" height="22"><path d="M4 19L21 6L38 19L38 27L21 14L4 27Z" fill="#f5c518"/><path d="M4 29L21 16L38 29L38 37L21 24L4 37Z" fill="#b8900f"/></svg><span>UPGRADER</span></div>
       <span class="pd-spacer"></span>
     </div>
-    <div class="pd-stage"><div class="pd-glow"></div><img id="pdImg" class="pd-img" alt=""></div>
+    <div class="pd-stage" id="pdStage"><div class="pd-glow"></div><img id="pdImg" class="pd-img" alt=""></div>
     <div class="pd-name" id="pdName"></div>
     <div class="pd-mult" id="pdMult"></div>
     <div class="pd-row">
@@ -1045,6 +1065,13 @@
       <button class="pd-ico" id="pdFast" data-act="pdFast" title="Быстрое открытие"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></button>
       <button class="pd-ico" id="pdSound" data-act="pdSound" title="Звук"></button>
     </div>
+    <div class="pd-reel" id="pdReel" hidden>
+      <div class="rl-marker"></div>
+      <div class="rl-window"><div class="rl-track" id="rlTrack"></div></div>
+    </div>
+    <div class="pd-won" id="pdWon" hidden></div>
+    <div class="pd-chead"><h3>СОДЕРЖИМОЕ ПАКА</h3><span class="pd-count" id="pdCount">0</span></div>
+    <div class="pd-grid" id="pdGrid"></div>
     <div style="height: 16px"></div>
   </div>
   <div id="viewAdmin" class="view" hidden>
@@ -2031,9 +2058,9 @@ BASE_CATALOG.forEach(base => {
     return d.toLocaleDateString('ru-RU') + ' ' + d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
   }
   function histItemsHTML() {
-    const rows = (state.history || []).filter(e => e.type === 'buy' || e.type === 'sell' || e.type === 'win');
+    const rows = (state.history || []).filter(e => e.type === 'buy' || e.type === 'sell' || e.type === 'win' || e.type === 'pack');
     if (!rows.length) return '<div class="pinv-empty-msg">История предметов пока пуста</div>';
-    const title = { buy: 'Куплен', sell: 'Продан', win: 'Выигран в апгрейде' };
+    const title = { buy: 'Куплен', sell: 'Продан', win: 'Выигран в апгрейде', pack: 'Получен из пака' };
     return '<div class="hist-list">' + rows.map(e =>
       '<div class="hist-row ' + e.type + '"><div class="hr-main"><b>' + title[e.type] + '</b><span>' + e.name + '</span></div>' +
       '<div class="hr-side"><div class="hr-price">' + fmt(e.price) + ' <i class="cur"></i></div><div class="hr-date">' + fmtDate(e.at) + '</div></div></div>'
@@ -2555,12 +2582,27 @@ BASE_CATALOG.forEach(base => {
     const mm = Math.floor(ms / 60000);
     return d > 0 ? d + 'д ' + hh + 'ч' : hh + 'ч ' + mm + 'м';
   }
-  function contentHTML() {
-    return PACK_CONTENT.map(s =>
-      '<div class="pd-card" style="border-color:' + rarityOf(s.price) + '"><img loading="lazy" src="' + s.img + '" alt="" onerror="this.style.display=\'none\'">' +
-      '<div class="wpn">' + s.weapon + '</div><div class="nm">' + s.skinName + '</div>' +
-      '<div class="pr">' + fmt(s.price) + ' <i class="cur"></i></div></div>'
-    ).join('');
+  function packPool(idx) {
+    const r = PACK_ROWS[idx];
+    const c = (r && r.contents || []).filter(x => byId(String(x.skin_id)));
+    if (c.length) return c.map(x => ({ id: String(x.skin_id), w: Number(x.chance) || 0, chance: Number(x.chance) || 0 }));
+    return PACK_CONTENT.map(s => ({ id: s.id, w: 1, chance: null }));
+  }
+  function pickFromPool(pool) {
+    const total = pool.reduce((s, p) => s + p.w, 0);
+    let r = Math.random() * total;
+    for (const p of pool) { if ((r -= p.w) <= 0) return byId(p.id); }
+    return byId(pool[pool.length - 1].id);
+  }
+  function contentHTML(idx) {
+    const pool = packPool(idx);
+    return pool.map(p => {
+      const s = byId(p.id);
+      return '<div class="pd-card" style="border-color:' + rarityOf(s.price) + '"><img loading="lazy" src="' + s.img + '" alt="" onerror="this.style.display=\'none\'">' +
+        (p.chance !== null ? '<div class="pd-chance">' + (Math.round(p.chance * 100) / 100) + '%</div>' : '') +
+        '<div class="wpn">' + s.weapon + '</div><div class="nm">' + s.skinName + '</div>' +
+        '<div class="pr">' + fmt(s.price) + ' <i class="cur"></i></div></div>';
+    }).join('');
   }
   function renderPackUI() {
     const p = PACK_ROWS[openPackIdx]; if (!p) return;
@@ -2580,9 +2622,51 @@ BASE_CATALOG.forEach(base => {
   }
   function openPack(i) {
     openPackIdx = i; packMult = 1;
+    $('pdGrid').innerHTML = contentHTML(i);
+    $('pdCount').textContent = packPool(i).length;
+    $('pdWon').hidden = true;
     setView('pack');
     document.querySelectorAll('.nav-item[data-view]').forEach(n => n.classList.toggle('active', n.dataset.view === 'packs'));
     renderPackUI();
+  }
+  function runReel(winner, pool) {
+    return new Promise(resolve => {
+      const W = 92, G = 6, N = 46, WIN = 40;
+      const track = $('rlTrack'), reel = $('pdReel');
+      const items = [];
+      for (let k = 0; k < N; k++) items.push(k === WIN ? winner : pickFromPool(pool));
+      track.innerHTML = items.map(s =>
+        '<div class="rl-card" style="border-color:' + rarityOf(s.price) + '"><img src="' + s.img + '" alt="">' +
+        '<div class="rl-name">' + s.skinName + '</div></div>').join('');
+      $('pdStage').hidden = true; reel.hidden = false; $('pdWon').hidden = true;
+      track.style.transition = 'none'; track.style.transform = 'translateX(0px)';
+      void track.offsetWidth;
+      const containerW = reel.clientWidth || 320;
+      const target = WIN * (W + G) + W / 2 - containerW / 2;
+      const dur = state.fast ? 1500 : 4500;
+      track.style.transition = 'transform ' + dur + 'ms cubic-bezier(0.12, 0.7, 0.1, 1)';
+      track.style.transform = 'translateX(' + (-target) + 'px)';
+      const t0 = Date.now(); let tk = 0;
+      const tickLoop = () => {
+        const p = Math.min(1, (Date.now() - t0) / dur);
+        if (p >= 1) return;
+        SND.tick(tk++);
+        setTimeout(tickLoop, 50 + p * p * 220);
+      };
+      tickLoop();
+      setTimeout(() => resolve(), dur + 200);
+    });
+  }
+  function showWon(list) {
+    const box = $('pdWon');
+    box.hidden = false;
+    box.innerHTML = '<div class="pw-head">' + (list.length > 1 ? 'Выпало' : 'Тебе выпало') + '</div>' +
+      '<div class="pw-grid">' + list.map(s =>
+        '<div class="pw-card" style="border-color:' + rarityOf(s.price) + ';box-shadow:0 0 18px ' + rarityOf(s.price) + '55">' +
+        '<img src="' + s.img + '" alt=""><div class="pw-wpn">' + s.weapon + '</div>' +
+        '<div class="pw-name">' + s.skinName + '</div>' +
+        '<div class="pw-price">' + fmt(s.price) + ' <i class="cur"></i></div></div>').join('') +
+      '</div><button class="btn-main wide" data-act="packTake">Забрать</button>';
   }
   function packOpenAction() {
     if (!PACKS_ENABLED) { toast('Открытие паков временно недоступно', 'err'); return; }
@@ -2593,30 +2677,45 @@ BASE_CATALOG.forEach(base => {
     state.balance -= total;
     state.packsOpened = (state.packsOpened || 0) + packMult;
     bumpStat('packs', packMult);
-    save();
     renderTop(); renderPackUI(); SND.click();
-    const img = $('pdImg');
-    const k = state.fast ? 0.4 : 1;
-    img.classList.remove('burst'); img.classList.add('shake');
-    SND.packOpen();
-    setTimeout(() => {
-      img.classList.remove('shake'); img.classList.add('burst');
-      SND.packReveal();
-    }, 1100 * k);
-    setTimeout(() => {
-      img.classList.remove('burst');
+    const pool = packPool(openPackIdx);
+    const picks = [];
+    for (let k = 0; k < packMult; k++) picks.push(pickFromPool(pool));
+    (async () => {
+      const won = [];
+      try {
+        for (const s of picks) {
+          SND.packOpen();
+          await runReel(s, pool);
+          SND.packReveal();
+          state.inventory.push({ uid: genUid(), id: s.id, price: s.price, fromPack: true });
+          addHist({ type: 'pack', name: s.skinName, price: s.price, id: s.id });
+          won.push(s);
+        }
+      } catch (e) {
+        console.error('pack error', e);
+        toast('Ошибка открытия пака', 'err');
+      }
+      save();
+      $('pdReel').hidden = true;
+      $('pdStage').hidden = false;
       packBusy = false;
       renderPackUI(); updateAll();
-      toast('Пак открыт', 'ok');
-    }, 1900 * k);
+      if (won.length) showWon(won);
+    })();
   }
-
+  function packTake() {
+    $('pdWon').hidden = true;
+    $('pdStage').hidden = false;
+    renderPackUI();
+  }
   document.addEventListener('click', e => {
     const node = e.target.closest('[data-act]');
     if (!node) return;
     const a = node.dataset.act;
     if (a === 'openPack') return openPack(parseInt(node.dataset.i, 10));
     if (a === 'packBack') return setView('packs');
+    if (a === 'packTake') return packTake();
     if (a === 'packMult') { packMult = parseInt(node.dataset.v, 10); SND.click(); return renderPackUI(); }
     if (a === 'packOpen') return packOpenAction();
     if (a === 'pdFast') { state.fast = !state.fast; save(); renderFastBtn(); SND.click(); return renderPackUI(); }
