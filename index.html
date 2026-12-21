@@ -975,7 +975,7 @@
   <div id="viewProfile" class="view" hidden>
     <h2 class="view-title">Личный кабинет</h2>
     <div class="pcard">
-      <div class="p-avatar" id="profAvatar">?</div>
+      <div class="p-avatar" id="profAvatar"><svg viewBox="0 0 24 24" fill="none" stroke="#8a8a93" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg></div>
       <div class="p-info"><div class="p-name" id="profName">Игрок</div><div class="p-id"><span id="profId">ID —</span></div></div>
     </div>
     <div class="bal-card">
@@ -2471,8 +2471,13 @@ BASE_CATALOG.forEach(base => {
     $('profName').textContent = name;
     $('profId').textContent = 'ID ' + (tgUser && tgUser.id ? tgUser.id : '—');
     const pa = $('profAvatar');
-    if (tgUser && tgUser.photo_url) pa.innerHTML = '<img src="' + tgUser.photo_url + '" alt="">';
-    else pa.textContent = name.charAt(0).toUpperCase();
+    pa.innerHTML = '';
+    if (tgUser && tgUser.photo_url) {
+      const img = document.createElement('img');
+      img.src = tgUser.photo_url; img.alt = '';
+      img.onerror = () => { pa.innerHTML = ''; pa.textContent = name.charAt(0).toUpperCase(); };
+      pa.appendChild(img);
+    } else pa.textContent = name.charAt(0).toUpperCase();
     $('profBal').textContent = fmt(state.balance);
     $('profUpgrades').textContent = state.upgrades || 0;
     $('profPacks').textContent = state.packsOpened || 0;
@@ -2813,20 +2818,27 @@ BASE_CATALOG.forEach(base => {
   }
   async function wipeExecute() {
     if (!sb) { adHint('adWipeHint', 'Нет связи с сервером', false); return; }
-    try {
-      const r1 = await sb.from('users').update({ balance: 10000, upgrades: 0, wins: 0, max_balance: 0, packs_opened: 0, history: [] }).gte('id', 0);
-      if (r1.error) throw r1.error;
-      const r2 = await sb.from('inventory').delete().gte('user_id', 0);
-      if (r2.error) throw r2.error;
-      await sb.from('used_promos').delete().gte('user_id', 0);
-      await sb.from('feed').delete().gte('id', 0);
-      await sb.from('global_stats').update({ upgrades: 0, packs: 0 }).eq('id', 1);
-      await sb.from('settings').upsert({ key: 'wipe', value: { at: Date.now() } });
-      await adLog({ action: 'wipe' });
-      adHint('adWipeHint', 'Сервер обнулён', true);
-      refreshGlobal(); refreshFeed();
-      loadFromServer();
-    } catch (e) { adHint('adWipeHint', 'Ошибка: ' + (e.message || e), false); }
+    const steps = [
+      ['игроки', () => sb.from('users').update({ balance: 10000, upgrades: 0, wins: 0, max_balance: 0, packs_opened: 0, history: [] }).gte('id', 0)],
+      ['инвентарь', () => sb.from('inventory').delete().gte('user_id', 0)],
+      ['промокоды', () => sb.from('used_promos').delete().gte('user_id', 0)],
+      ['лента', () => sb.from('feed').delete().gte('id', 0)],
+      ['счётчики', () => sb.from('global_stats').update({ upgrades: 0, packs: 0 }).eq('id', 1)],
+      ['отметка вайпа', () => sb.from('settings').upsert({ key: 'wipe', value: { at: Date.now() } })]
+    ];
+    const failed = [];
+    for (const [name, run] of steps) {
+      try { const r = await run(); if (r && r.error) failed.push(name + ' (' + r.error.message + ')'); }
+      catch (e) { failed.push(name + ' (' + (e.message || e) + ')'); }
+    }
+    await adLog({ action: 'wipe' });
+    setStats({ upgrades: 0, packs: 0 });
+    state.upgrades = 0; state.packsOpened = 0;
+    save(); updateAll();
+    if (failed.length) adHint('adWipeHint', 'Не всё обнулено: ' + failed.join(', '), false);
+    else adHint('adWipeHint', 'Сервер обнулён', true);
+    refreshGlobal(); refreshFeed();
+    loadFromServer();
   }
   $('adPacksToggle').addEventListener('click', togglePacks);
   $('adNoticeBtn').addEventListener('click', sendNotice);
